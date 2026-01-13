@@ -42,7 +42,9 @@ void PWMInit(){
     .timer_sel = LEDC_TIMER_NUM,
     .duty = 0,
     .hpoint = 0,
-    //flags
+    .flags = {
+      .output_invert = 1  // ← INVERT OUTPUT
+    }
   };
 
   esp_err_t red_err = ledc_channel_config(&red_channel);
@@ -61,7 +63,9 @@ void PWMInit(){
     .timer_sel = LEDC_TIMER_NUM,
     .duty = 0,
     .hpoint = 0,
-    //flags
+    .flags = {
+      .output_invert = 1  // ← INVERT OUTPUT
+    }
   };
 
   esp_err_t green_err = ledc_channel_config(&green_channel);
@@ -80,7 +84,9 @@ void PWMInit(){
     .timer_sel = LEDC_TIMER_NUM,
     .duty = 0,
     .hpoint = 0,
-    //flags
+    .flags = {
+      .output_invert = 1  // ← INVERT OUTPUT
+    }
   };
 
   esp_err_t blue_err = ledc_channel_config(&blue_channel);
@@ -91,10 +97,34 @@ void PWMInit(){
   Serial.println("BLUE channel configured");
 }
 
+void setColour(uint8_t red, uint8_t green, uint8_t blue){
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL, red);
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL, green);
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL, blue);
+
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL);
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL);
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
+
+  Serial.printf("Color set to R:%d G:%d B:%d\n", red, green, blue);
+}
+
 void setup() {
-  Serial.begin(9600);
+  Serial.begin(115200);
+
+  PWMInit();
 }
 
 void loop() {
-  Serial.println("Hello!");
+  Serial.println("RED");
+  setColour(255,0,0);
+  delay(5000);
+
+  Serial.println("GREEN");
+  setColour(0,255,0);
+  delay(5000);
+
+  Serial.println("BLUE");
+  setColour(0,0,255);
+  delay(5000);
 }
