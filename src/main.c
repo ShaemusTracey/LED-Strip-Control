@@ -5,7 +5,9 @@
 #include "esp_log.h"
 #include "driver/uart.h"
 #include "nvs_flash.h"
+#include "nvs.h"
 #include "wifi_manager.h"
+#include "nvs_wifi_credentials.h"
 
 static const char *TAG = "LED_CTRL";
 
@@ -164,32 +166,53 @@ void app_main(void){
 
   // Wait a moment for serial to stabilize
   vTaskDelay(pdMS_TO_TICKS(2000));
+
+  ret = nvs_LoadWifiCredentials(wifiSSID, MAX_SSID_LENGTH, wifiPass, MAX_PASS_LENGTH);
+
+  if (ret == ESP_OK) {
+    printf("\n========================================\n");
+    printf("    Saved WiFi Credentials Found\n");
+    printf("========================================\n");
+    printf("  SSID: %s\n", wifiSSID);
+    printf("========================================\n\n");
+        
+    printf("Use saved credentials? (y/n): ");
+    fflush(stdout);
+        
+    char choice[2];
+    UARTReadLine(choice, 2);
+        
+    if (choice[0] != 'y' && choice[0] != 'Y') {
+      goto get_new_credentials;
+    }
+  } 
+  else {
+    printf("\n========================================\n");
+    printf("    No Saved WiFi Credentials\n");
+    printf("========================================\n\n");
+
+    get_new_credentials:
+    // Get SSID
+    printf("Enter WiFi SSID: ");
+    fflush(stdout);  // Force output immediately
+    UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
+    printf("Received: %s\n", wifiSSID);  // Echo back
     
-  // Clear screen and show prompt
-  printf("\n\n========================================\n");
-  printf("    WiFi Configuration Required\n");
-  printf("========================================\n\n");
+    // Get Password  
+    printf("\nEnter WiFi Password: ");
+    fflush(stdout);  // Force output immediately
+    UARTReadLine(wifiPass, MAX_PASS_LENGTH);
+    printf("Received: %s\n", wifiPass);  // Echo back
     
-  // Get SSID
-  printf("Enter WiFi SSID: ");
-  fflush(stdout);  // Force output immediately
-  UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
-  printf("Received: %s\n", wifiSSID);  // Echo back
-    
-  // Get Password  
-  printf("\nEnter WiFi Password: ");
-  fflush(stdout);  // Force output immediately
-  UARTReadLine(wifiPass, MAX_PASS_LENGTH);
-  printf("Received: %s\n", wifiPass);  // Echo back
-    
-  // Confirm
-  printf("\n========================================\n");
-  printf("Configuration:\n");
-  printf("  SSID: %s\n", wifiSSID);
-  printf("  Password: %s\n", wifiPass);
-  printf("========================================\n");
-  printf("\nPress Enter to connect...");
-  fflush(stdout);
+    // Confirm
+    printf("\n========================================\n");
+    printf("Configuration:\n");
+    printf("  SSID: %s\n", wifiSSID);
+    printf("  Password: %s\n", wifiPass);
+    printf("========================================\n");
+    printf("\nPress Enter to connect...");
+    fflush(stdout);
+  }
     
   char dummy[2];
   UARTReadLine(dummy, 2);  // Wait for Enter
@@ -201,6 +224,8 @@ void app_main(void){
     
   if (ret == ESP_OK) {
     ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
+
+    nvsSaveWifiCredentials(wifiSSID, wifiPass);
   } 
   else {
     ESP_LOGE(TAG, "FAILED!");
