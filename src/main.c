@@ -1,5 +1,10 @@
-#include <Arduino.h>
+#include <stdio.h>
+#include "freertos/FreeRTOS.h"
+#include "freertos/task.h"
 #include "driver/ledc.h"
+#include "esp_log.h"
+
+static const char *TAG = "LED_CTRL";
 
 #define RED_PIN     GPIO_NUM_25
 #define GREEN_PIN   GPIO_NUM_26
@@ -16,7 +21,7 @@
 #define LEDC_BLUE_CHANNEL   LEDC_CHANNEL_2
 
 
-void PWMInit(){
+void PWMInit(void){
   // PWM Timer Configuration
   ledc_timer_config_t timer_conf = {
     .speed_mode = LEDC_SPEED_MODE,          
@@ -28,10 +33,10 @@ void PWMInit(){
 
   esp_err_t timer_err = ledc_timer_config(&timer_conf);
   if(timer_err != ESP_OK){
-    Serial.printf("Timer config failed: %d\n", timer_err);
+    ESP_LOGE(TAG, "Timer config failed: %s", esp_err_to_name(timer_err));
     return;
   }
-  Serial.println("Timer configured successfully");
+  ESP_LOGI(TAG, "Timer configured successfully");
 
   // PWM Channel Configuration
   ledc_channel_config_t red_channel = {
@@ -43,16 +48,15 @@ void PWMInit(){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // ← INVERT OUTPUT
+      .output_invert = 1  // INVERT OUTPUT
     }
   };
 
   esp_err_t red_err = ledc_channel_config(&red_channel);
   if(red_err != ESP_OK){
-    Serial.printf("RED channel config failed: %d\n", red_err);
-    return;
+    ESP_LOGE(TAG, "RED channel config failed: %s", esp_err_to_name(red_err));    return;
   }
-  Serial.println("RED channel configured");
+  ESP_LOGI(TAG, "RED channel configured");
 
   // PWM Channel Configuration
   ledc_channel_config_t green_channel = {
@@ -64,16 +68,16 @@ void PWMInit(){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // ← INVERT OUTPUT
+      .output_invert = 1  // INVERT OUTPUT
     }
   };
 
   esp_err_t green_err = ledc_channel_config(&green_channel);
   if(green_err != ESP_OK){
-    Serial.printf("GREEN channel config failed: %d\n", green_err);
+    ESP_LOGE(TAG, "GREEN channel config failed: %s", esp_err_to_name(green_err));
     return;
   }
-  Serial.println("GREEN channel configured");
+  ESP_LOGI(TAG, "GREEN channel configured");
 
   // PWM Channel Configuration
   ledc_channel_config_t blue_channel = {
@@ -85,16 +89,16 @@ void PWMInit(){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // ← INVERT OUTPUT
+      .output_invert = 1  // INVERT OUTPUT
     }
   };
 
   esp_err_t blue_err = ledc_channel_config(&blue_channel);
   if(blue_err != ESP_OK){
-    Serial.printf("BLUE channel config failed: %d\n", blue_err);
+    ESP_LOGE(TAG, "BLUE channel config failed: %s", esp_err_to_name(blue_err));
     return;
   }
-  Serial.println("BLUE channel configured");
+  ESP_LOGI(TAG, "BLUE channel configured");
 }
 
 void setColour(uint8_t red, uint8_t green, uint8_t blue){
@@ -106,25 +110,24 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue){
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL);
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
 
-  Serial.printf("Color set to R:%d G:%d B:%d\n", red, green, blue);
+  ESP_LOGI(TAG, "Color set to R:%d G:%d B:%d\n", red, green, blue);
 }
 
-void setup() {
-  Serial.begin(115200);
+void app_main(void){
 
   PWMInit();
-}
 
-void loop() {
-  Serial.println("RED");
-  setColour(255,0,0);
-  delay(5000);
+  while(1){
+    ESP_LOGI(TAG,"RED");
+    setColour(255,0,0);
+    vTaskDelay(pdMS_TO_TICKS(5000));
 
-  Serial.println("GREEN");
-  setColour(0,255,0);
-  delay(5000);
+    ESP_LOGI(TAG,"GREEN");
+    setColour(0,255,0);
+    vTaskDelay(pdMS_TO_TICKS(5000));
 
-  Serial.println("BLUE");
-  setColour(0,0,255);
-  delay(5000);
+    ESP_LOGI(TAG,"BLUE");
+    setColour(0,0,255);
+    vTaskDelay(pdMS_TO_TICKS(5000));
+  }
 }

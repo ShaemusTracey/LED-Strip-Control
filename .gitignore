@@ -11,3 +11,6 @@
 .clang_complete
 .gcc-flags.json
 .pio
+
+# SDK configuration (auto-generated)
+sdkconfig.esp32dev
