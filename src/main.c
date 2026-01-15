@@ -3,6 +3,9 @@
 #include "freertos/task.h"
 #include "driver/ledc.h"
 #include "esp_log.h"
+#include "driver/uart.h"
+#include "nvs_flash.h"
+#include "wifi_manager.h"
 
 static const char *TAG = "LED_CTRL";
 
@@ -20,6 +23,25 @@ static const char *TAG = "LED_CTRL";
 #define LEDC_GREEN_CHANNEL  LEDC_CHANNEL_1
 #define LEDC_BLUE_CHANNEL   LEDC_CHANNEL_2
 
+#define MAX_SSID_LENGTH   64
+#define MAX_PASS_LENGTH   64
+
+
+int UARTReadLine(char *buffer, size_t maxLength){
+  int pos = 0;
+  while(pos<maxLength-1){
+    char c;
+    uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY);
+    if (c == '\n' ||  c == '\r'){
+      buffer[pos] = '\0';
+      return pos;
+    }
+    buffer[pos] = c;
+    pos++;
+  }
+  buffer = '\0';
+  return pos;
+}
 
 void PWMInit(void){
   // PWM Timer Configuration
@@ -116,6 +138,76 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue){
 void app_main(void){
 
   PWMInit();
+
+  char wifiSSID[MAX_SSID_LENGTH];
+  char wifiPass[MAX_PASS_LENGTH];
+
+  ESP_LOGI(TAG, "=== WiFi Manager Test ===");
+
+  // Initialize NVS
+  esp_err_t ret = nvs_flash_init();
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+    ESP_ERROR_CHECK(nvs_flash_erase());
+    ret = nvs_flash_init();
+  }
+  ESP_ERROR_CHECK(ret);
+
+  uart_config_t uart_config = {
+    .baud_rate = 115200,
+    .data_bits = UART_DATA_8_BITS,
+    .parity = UART_PARITY_DISABLE,
+    .stop_bits = UART_STOP_BITS_1,
+    .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+  };
+  ESP_ERROR_CHECK(uart_param_config(UART_NUM_0, &uart_config));
+  ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
+
+  // Wait a moment for serial to stabilize
+  vTaskDelay(pdMS_TO_TICKS(2000));
+    
+  // Clear screen and show prompt
+  printf("\n\n========================================\n");
+  printf("    WiFi Configuration Required\n");
+  printf("========================================\n\n");
+    
+  // Get SSID
+  printf("Enter WiFi SSID: ");
+  fflush(stdout);  // Force output immediately
+  UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
+  printf("Received: %s\n", wifiSSID);  // Echo back
+    
+  // Get Password  
+  printf("\nEnter WiFi Password: ");
+  fflush(stdout);  // Force output immediately
+  UARTReadLine(wifiPass, MAX_PASS_LENGTH);
+  printf("Received: %s\n", wifiPass);  // Echo back
+    
+  // Confirm
+  printf("\n========================================\n");
+  printf("Configuration:\n");
+  printf("  SSID: %s\n", wifiSSID);
+  printf("  Password: %s\n", wifiPass);
+  printf("========================================\n");
+  printf("\nPress Enter to connect...");
+  fflush(stdout);
+    
+  char dummy[2];
+  UARTReadLine(dummy, 2);  // Wait for Enter
+    
+  printf("\nConnecting to: %s\n", wifiSSID);
+    
+  // Connect to WiFi
+  ret = wifiStationInit(wifiSSID, wifiPass);
+    
+  if (ret == ESP_OK) {
+    ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
+  } 
+  else {
+    ESP_LOGE(TAG, "FAILED!");
+    while(1) {
+      vTaskDelay(pdMS_TO_TICKS(1000));
+    }
+  }
 
   while(1){
     ESP_LOGI(TAG,"RED");
