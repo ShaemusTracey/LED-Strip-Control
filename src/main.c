@@ -34,6 +34,12 @@ int UARTReadLine(char *buffer, size_t maxLength){
   while(pos<maxLength-1){
     char c;
     uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY);
+
+    // Skip Leading Newlines/Carriage Returns
+    if (pos == 0 && (c == '\n' || c == '\r')) {
+      continue;
+    }
+
     if (c == '\n' ||  c == '\r'){
       buffer[pos] = '\0';
       return pos;
@@ -193,7 +199,7 @@ void app_main(void){
 
     get_new_credentials:
     // Get SSID
-    printf("Enter WiFi SSID: ");
+    printf("\nEnter WiFi SSID: ");
     fflush(stdout);  // Force output immediately
     UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
     printf("Received: %s\n", wifiSSID);  // Echo back
@@ -210,12 +216,15 @@ void app_main(void){
     printf("  SSID: %s\n", wifiSSID);
     printf("  Password: %s\n", wifiPass);
     printf("========================================\n");
-    printf("\nPress Enter to connect...");
+    printf("\nContinue? [y/n]");
     fflush(stdout);
   }
     
   char dummy[2];
-  UARTReadLine(dummy, 2);  // Wait for Enter
+  UARTReadLine(dummy, 2);
+  if (dummy[0] != 'y' && dummy[0] != 'Y') {
+      goto get_new_credentials;
+  }
     
   printf("\nConnecting to: %s\n", wifiSSID);
     
