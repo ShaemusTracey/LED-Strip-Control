@@ -8,6 +8,7 @@
 #include "nvs.h"
 #include "wifi_manager.h"
 #include "nvs_wifi_credentials.h"
+#include "web_server.h"
 
 static const char *TAG = "LED_CTRL";
 
@@ -143,6 +144,11 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue){
   ESP_LOGI(TAG, "Color set to R:%d G:%d B:%d\n", red, green, blue);
 }
 
+void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
+  ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
+  setColour(red, green, blue);
+}
+
 void app_main(void){
 
   PWMInit();
@@ -233,8 +239,20 @@ void app_main(void){
     
   if (ret == ESP_OK) {
     ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
-
     nvsSaveWifiCredentials(wifiSSID, wifiPass);
+
+    ESP_LOGI(TAG, "Starting web server...");
+    ret = webserverStart(handleColourChange);
+    if(ret == ESP_OK){
+      ESP_LOGI(TAG, "Web server started successfully!\n");
+      printf("\n========================================\n");
+      printf("  Open browser and visit:\n");
+      printf("  http://%s\n", getWifiIP());
+      printf("========================================\n\n");
+    } 
+    else{
+      ESP_LOGE(TAG, "Failed to start web server!");
+    }
   } 
   else {
     ESP_LOGE(TAG, "FAILED!");
@@ -244,16 +262,6 @@ void app_main(void){
   }
 
   while(1){
-    ESP_LOGI(TAG,"RED");
-    setColour(255,0,0);
-    vTaskDelay(pdMS_TO_TICKS(5000));
-
-    ESP_LOGI(TAG,"GREEN");
-    setColour(0,255,0);
-    vTaskDelay(pdMS_TO_TICKS(5000));
-
-    ESP_LOGI(TAG,"BLUE");
-    setColour(0,0,255);
-    vTaskDelay(pdMS_TO_TICKS(5000));
+    vTaskDelay(pdMS_TO_TICKS(1000));
   }
 }
