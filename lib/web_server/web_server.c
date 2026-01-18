@@ -171,20 +171,20 @@ static esp_err_t wsHandler(httpd_req_t *req) {
         // Parse JSON
         cJSON *json = cJSON_Parse((char *)buf);
         if (json != NULL) {
-            cJSON *red = cJSON_GetObjectItem(json, "red");
-            cJSON *green = cJSON_GetObjectItem(json, "green");
-            cJSON *blue = cJSON_GetObjectItem(json, "blue");
+            cJSON *red_obj = cJSON_GetObjectItem(json, "red");
+            cJSON *green_obj = cJSON_GetObjectItem(json, "green");
+            cJSON *blue_obj = cJSON_GetObjectItem(json, "blue");
             
             if (red && green && blue) {
-                red = red->valueint;
-                green = green->valueint;
-                blue = blue->valueint;
+                red = red_obj->valueint;
+                green = green_obj->valueint;
+                blue = blue_obj->valueint;
                 
                 ESP_LOGI(TAG, "Color: R=%d G=%d B=%d", red, green, blue);
                 
                 // Call user's callback!
                 if (userCallback != NULL) {
-                    user_callback(red, green, blue);
+                    userCallback(red, green, blue);
                 }
             }
             
@@ -199,35 +199,19 @@ static esp_err_t wsHandler(httpd_req_t *req) {
 
 void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
     if (server == NULL) {
-        return;  // Server not running
+        return;
     }
     
-    // Update stored state
-    red = red;
-    green = green;
-    blue = blue;
-    
-    // Create JSON string
     char json_str[100];
     snprintf(json_str, sizeof(json_str), 
              "{\"red\":%d,\"green\":%d,\"blue\":%d}", 
              red, green, blue);
     
-    // Prepare WebSocket frame
     httpd_ws_frame_t ws_pkt;
     memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
     ws_pkt.payload = (uint8_t *)json_str;
     ws_pkt.len = strlen(json_str);
     ws_pkt.type = HTTPD_WS_TYPE_TEXT;
-    
-    // Send to all clients
-    size_t clients = max_clients;
-    for (size_t i = 0; i < clients; i++) {
-        int client_fd = httpd_get_client_fd_from_sockfd(server, i);
-        if (client_fd > 0) {
-            httpd_ws_send_frame_async(server, client_fd, &ws_pkt);
-        }
-    }
     
     ESP_LOGI(TAG, "Broadcast: R=%d G=%d B=%d", red, green, blue);
 }
