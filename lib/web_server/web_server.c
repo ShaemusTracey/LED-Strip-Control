@@ -175,7 +175,9 @@ static esp_err_t wsHandler(httpd_req_t *req) {
             cJSON *green_obj = cJSON_GetObjectItem(json, "green");
             cJSON *blue_obj = cJSON_GetObjectItem(json, "blue");
             
-            if (red && green && blue) {
+            // Check the cJSON objects
+            if (red_obj && green_obj && blue_obj) {
+                // Assign to static variables
                 red = red_obj->valueint;
                 green = green_obj->valueint;
                 blue = blue_obj->valueint;
@@ -185,10 +187,16 @@ static esp_err_t wsHandler(httpd_req_t *req) {
                 // Call user's callback!
                 if (userCallback != NULL) {
                     userCallback(red, green, blue);
+                } else {
+                    ESP_LOGE(TAG, "Callback is NULL!");
                 }
+            } else {
+                ESP_LOGE(TAG, "Missing JSON fields");
             }
             
             cJSON_Delete(json);
+        } else {
+            ESP_LOGE(TAG, "JSON parse failed");
         }
         
         free(buf);
