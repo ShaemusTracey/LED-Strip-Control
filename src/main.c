@@ -31,6 +31,10 @@ static const char *TAG = "LED_CTRL";
 #define MAX_SSID_LENGTH   64
 #define MAX_PASS_LENGTH   64
 
+const char *hostName = "esp32LED";
+const char *instanceName = "ESP32 LED Controller";
+
+
 
 int UARTReadLine(char *buffer, size_t maxLength){
   int pos = 0;
@@ -245,13 +249,22 @@ void app_main(void){
     ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
     nvsSaveWifiCredentials(wifiSSID, wifiPass);
 
+    // mDNS
+    //initialize mDNS
+    ESP_ERROR_CHECK(mdns_init());
+    //set mDNS hostname (required if you want to advertise services)
+    ESP_ERROR_CHECK(mdns_hostname_set(hostName));
+    ESP_LOGI(TAG, "mDNS hostname set to: [%s]", hostName);
+    //set default mDNS instance name
+    ESP_ERROR_CHECK(mdns_instance_name_set(instanceName));
+
     ESP_LOGI(TAG, "Starting web server...");
     ret = webserverStart(handleColourChange);
     if(ret == ESP_OK){
       ESP_LOGI(TAG, "Web server started successfully!\n");
       printf("\n========================================\n");
       printf("  Open browser and visit:\n");
-      printf("  http://%s\n", getWifiIP());
+      printf("http://%s.local\n", hostName);
       printf("========================================\n\n");
     } 
     else{
