@@ -34,6 +34,18 @@ static const char *TAG = "LED_CTRL";
 const char *hostName = "esp32LED";
 const char *instanceName = "ESP32 LED Controller";
 
+typedef struct{
+  uint8_t red;
+  uint8_t green;
+  uint8_t blue;
+} colours;
+
+colours errStates[]={
+  {255,0,0},
+  {0,255,0},
+  {0,0,255}
+};
+
 
 
 int UARTReadLine(char *buffer, size_t maxLength){
@@ -56,6 +68,23 @@ int UARTReadLine(char *buffer, size_t maxLength){
   }
   buffer = '\0';
   return pos;
+}
+
+void setColour(uint8_t red, uint8_t green, uint8_t blue){
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL, red);
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL, green);
+  ledc_set_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL, blue);
+
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL);
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL);
+  ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
+
+  ESP_LOGI(TAG, "Color set to R:%d G:%d B:%d\n", red, green, blue);
+}
+
+void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
+  ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
+  setColour(red, green, blue);
 }
 
 void PWMInit(void){
@@ -138,31 +167,12 @@ void PWMInit(void){
   ESP_LOGI(TAG, "BLUE channel configured");
 }
 
-void setColour(uint8_t red, uint8_t green, uint8_t blue){
-  ledc_set_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL, red);
-  ledc_set_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL, green);
-  ledc_set_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL, blue);
-
-  ledc_update_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL);
-  ledc_update_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL);
-  ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
-
-  ESP_LOGI(TAG, "Color set to R:%d G:%d B:%d\n", red, green, blue);
-}
-
-void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
-  ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
-  setColour(red, green, blue);
-}
-
-void app_main(void){
-
-  PWMInit();
-
+void sysInit(void){
   char wifiSSID[MAX_SSID_LENGTH];
   char wifiPass[MAX_PASS_LENGTH];
+  char choice[2];
 
-  ESP_LOGI(TAG, "=== WiFi Manager Test ===");
+  PWMInit();
 
   // Initialize NVS
   esp_err_t ret = nvs_flash_init();
@@ -171,42 +181,9 @@ void app_main(void){
     ret = nvs_flash_init();
   }
   ESP_ERROR_CHECK(ret);
-
-  uart_config_t uart_config = {
-    .baud_rate = 115200,
-    .data_bits = UART_DATA_8_BITS,
-    .parity = UART_PARITY_DISABLE,
-    .stop_bits = UART_STOP_BITS_1,
-    .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
-  };
-  ESP_ERROR_CHECK(uart_param_config(UART_NUM_0, &uart_config));
-  ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
-
-  // Wait a moment for serial to stabilize
-  vTaskDelay(pdMS_TO_TICKS(2000));
-
   ret = nvs_LoadWifiCredentials(wifiSSID, MAX_SSID_LENGTH, wifiPass, MAX_PASS_LENGTH);
 
-  char choice[2];
-
-  if (ret == ESP_OK) {
-    printf("\n========================================\n");
-    printf("    Saved WiFi Credentials Found\n");
-    printf("========================================\n");
-    printf("  SSID: %s\n", wifiSSID);
-    printf("========================================\n\n");
-        
-    printf("Use saved credentials? (y/n):\n");
-    fflush(stdout);
-        
-    UARTReadLine(choice, 2);
-    choice[0] = (char)toupper((unsigned char)choice[0]);
-        
-    if (choice[0] != 'Y') {
-      goto get_new_credentials;
-    }
-  } 
-  else {
+  if (ret != ESP_OK) {
     printf("\n========================================\n");
     printf("    No Saved WiFi Credentials\n");
     printf("========================================\n\n");
@@ -249,7 +226,6 @@ void app_main(void){
     ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
     nvsSaveWifiCredentials(wifiSSID, wifiPass);
 
-    // mDNS
     //initialize mDNS
     ESP_ERROR_CHECK(mdns_init());
     //set mDNS hostname (required if you want to advertise services)
@@ -269,14 +245,41 @@ void app_main(void){
     } 
     else{
       ESP_LOGE(TAG, "Failed to start web server!");
+      uint8_t i = 0;
+      while(1) {
+        vTaskDelay(pdMS_TO_TICKS(500));
+        setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
+        i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
+      }
     }
   } 
   else {
     ESP_LOGE(TAG, "FAILED!");
+    uint8_t i = 0;
     while(1) {
-      vTaskDelay(pdMS_TO_TICKS(1000));
+      vTaskDelay(pdMS_TO_TICKS(100));
+      setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
+      i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
     }
   }
+}
+
+void app_main(void){
+
+  uart_config_t uart_config = {
+    .baud_rate = 115200,
+    .data_bits = UART_DATA_8_BITS,
+    .parity = UART_PARITY_DISABLE,
+    .stop_bits = UART_STOP_BITS_1,
+    .flow_ctrl = UART_HW_FLOWCTRL_DISABLE,
+  };
+  ESP_ERROR_CHECK(uart_param_config(UART_NUM_0, &uart_config));
+  ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
+
+  sysInit();
+
+  // Wait a moment for serial to stabilize
+  vTaskDelay(pdMS_TO_TICKS(2000));  
 
   while(1){
     vTaskDelay(pdMS_TO_TICKS(1000));
