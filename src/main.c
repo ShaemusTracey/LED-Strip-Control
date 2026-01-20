@@ -1,4 +1,5 @@
 #include <stdio.h>
+#include <ctype.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/ledc.h"
@@ -181,6 +182,8 @@ void app_main(void){
 
   ret = nvs_LoadWifiCredentials(wifiSSID, MAX_SSID_LENGTH, wifiPass, MAX_PASS_LENGTH);
 
+  char choice[2];
+
   if (ret == ESP_OK) {
     printf("\n========================================\n");
     printf("    Saved WiFi Credentials Found\n");
@@ -188,13 +191,13 @@ void app_main(void){
     printf("  SSID: %s\n", wifiSSID);
     printf("========================================\n\n");
         
-    printf("Use saved credentials? (y/n): ");
+    printf("Use saved credentials? (y/n):\n");
     fflush(stdout);
         
-    char choice[2];
     UARTReadLine(choice, 2);
+    choice[0] = (char)toupper((unsigned char)choice[0]);
         
-    if (choice[0] != 'y' && choice[0] != 'Y') {
+    if (choice[0] != 'Y') {
       goto get_new_credentials;
     }
   } 
@@ -224,12 +227,12 @@ void app_main(void){
     printf("========================================\n");
     printf("\nContinue? [y/n]");
     fflush(stdout);
-  }
-    
-  char dummy[2];
-  UARTReadLine(dummy, 2);
-  if (dummy[0] != 'y' && dummy[0] != 'Y') {
+
+    UARTReadLine(choice, 2);
+    choice[0] = (char)toupper((unsigned char)choice[0]);
+    if(choice[0] != 'Y') {
       goto get_new_credentials;
+    }
   }
     
   printf("\nConnecting to: %s\n", wifiSSID);
