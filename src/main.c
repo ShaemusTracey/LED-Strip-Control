@@ -10,6 +10,7 @@
 #include "wifi_manager.h"
 #include "nvs_wifi_credentials.h"
 #include "web_server.h"
+#include "mdns.h"
 
 static const char *TAG = "LED_CTRL";
 

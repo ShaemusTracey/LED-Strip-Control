@@ -5,6 +5,10 @@
 .vscode/ipch
 .vscode/extensions.json
 
+# ESP Componenet Dependencies
+managed_components
+dependencies.lock
+
 ### PlatformIO ###
 .pioenvs
 .piolibdeps
