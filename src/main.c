@@ -12,9 +12,9 @@
 
 static const char *TAG = "LED_CTRL";
 
-#define RED_PIN     GPIO_NUM_25
+#define BLUE_PIN    GPIO_NUM_25
 #define GREEN_PIN   GPIO_NUM_26
-#define BLUE_PIN    GPIO_NUM_27
+#define RED_PIN     GPIO_NUM_27
 
 #define LEDC_SPEED_MODE     LEDC_LOW_SPEED_MODE
 #define LEDC_TIMER_RES      LEDC_TIMER_8_BIT
@@ -79,7 +79,7 @@ void PWMInit(void){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // INVERT OUTPUT
+      .output_invert = 0  // INVERT OUTPUT
     }
   };
 
@@ -99,7 +99,7 @@ void PWMInit(void){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // INVERT OUTPUT
+      .output_invert = 0  // INVERT OUTPUT
     }
   };
 
@@ -120,7 +120,7 @@ void PWMInit(void){
     .duty = 0,
     .hpoint = 0,
     .flags = {
-      .output_invert = 1  // INVERT OUTPUT
+      .output_invert = 0  // INVERT OUTPUT
     }
   };
 
