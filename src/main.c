@@ -64,14 +64,14 @@ void sysInit(void);
 /////////////////// Functions //////////////////
 
 /**
-* @brief Reads UART Input Buffer
-*        
-*        Reads UART input buffer one byte at a time until the newline or carriage return character byte is read.
-* 
-* @param buffer Pointer to starting address where input bytes will be stored
-* @param length Number of expected bytes 
-* @note  Blocks until newline/carriage return or read expected number of bytes
-*/
+ * @brief Reads UART Input Buffer
+ *        
+ *        Reads UART input buffer one byte at a time until the newline or carriage return character byte is read.
+ * 
+ * @param buffer Pointer to starting address where input bytes will be stored
+ * @param length Number of expected bytes 
+ * @note  Blocks until newline/carriage return or read expected number of bytes
+ */
 void UARTReadLine(char *buffer, size_t length){
   // Safety Check
   if(buffer == NULL || length == 0){
@@ -101,10 +101,19 @@ void UARTReadLine(char *buffer, size_t length){
 
   // Terminate when Max Expected Bytes Read
   buffer[pos] = '\0';
-  ESP_ERROR_CHECK(uart_flush_input(UART_NUM_0));  // Clear Input Buffer
   return;
 }
 
+/**
+ * @brief Update LED Duty Cycle
+ *        
+ *        Updates each LED PWM channel duty cycle.
+ * 
+ * @param red channel value (0-255)
+ * @param green channel value (0-255)
+ * @param blue channel value (0-255)
+ * @note  PWM channels setup with 8 bit resolution
+ */
 void setColour(uint8_t red, uint8_t green, uint8_t blue){
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL, red);
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL, green);
@@ -113,10 +122,17 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue){
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL);
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL);
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
-
-  ESP_LOGI(TAG, "Color set to R:%d G:%d B:%d\n", red, green, blue);
 }
 
+/**
+ * @brief LED Colour Request from Web Server
+ *        
+ *        Responds to request from web server to change LED PWM channel duty cycle based off user input.
+ * 
+ * @param red channel value (0-255)
+ * @param green channel value (0-255)
+ * @param blue channel value (0-255)
+ */
 void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
   ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
   setColour(red, green, blue);
