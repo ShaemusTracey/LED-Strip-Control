@@ -260,6 +260,9 @@ void sysInit(void){
       vTaskDelay(pdMS_TO_TICKS(100));
       setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
       i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
+      if(!i){
+        goto get_new_credentials;
+      }
     }
   }
 }
