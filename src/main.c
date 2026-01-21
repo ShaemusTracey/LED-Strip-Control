@@ -1,3 +1,4 @@
+/////////////////// Libraries //////////////////
 #include <stdio.h>
 #include <ctype.h>
 #include "freertos/FreeRTOS.h"
@@ -12,12 +13,13 @@
 #include "web_server.h"
 #include "mdns.h"
 
-static const char *TAG = "LED_CTRL";
-
+/////////////////// Initializations and Global Variables //////////////////
+// GPIO Pins
 #define BLUE_PIN    GPIO_NUM_25
 #define GREEN_PIN   GPIO_NUM_26
 #define RED_PIN     GPIO_NUM_27
 
+// PWM Configuration
 #define LEDC_SPEED_MODE     LEDC_LOW_SPEED_MODE
 #define LEDC_TIMER_RES      LEDC_TIMER_8_BIT
 #define LEDC_TIMER_NUM      LEDC_TIMER_0
@@ -28,12 +30,18 @@ static const char *TAG = "LED_CTRL";
 #define LEDC_GREEN_CHANNEL  LEDC_CHANNEL_1
 #define LEDC_BLUE_CHANNEL   LEDC_CHANNEL_2
 
+// WiFi Credentials
 #define MAX_SSID_LENGTH   64
 #define MAX_PASS_LENGTH   64
 
-const char *hostName = "esp32LED";
-const char *instanceName = "ESP32 LED Controller";
+// Log Tag
+static const char *TAG = "LED_CTRL";
 
+// mDNS Variables
+static const char *hostName = "esp32LED";
+static const char *instanceName = "ESP32 LED Controller";
+
+// Visual Error Cues
 typedef struct{
   uint8_t red;
   uint8_t green;
@@ -46,28 +54,55 @@ colours errStates[]={
   {0,0,255}
 };
 
+/////////////////// Function Definitions //////////////////
+void UARTReadLine(char *buffer, size_t maxLength);
+void setColour(uint8_t red, uint8_t green, uint8_t blue);
+void handleColourChange(uint8_t red, uint8_t green, uint8_t blue);
+void PWMInit(void);
+void sysInit(void);
 
+/////////////////// Functions //////////////////
 
-int UARTReadLine(char *buffer, size_t maxLength){
-  int pos = 0;
-  while(pos<maxLength-1){
+/**
+* @brief Reads UART Input Buffer
+*        
+*        Reads UART input buffer one byte at a time until the newline or carriage return character byte is read.
+* 
+* @param buffer Pointer to starting address where input bytes will be stored
+* @param length Number of expected bytes 
+* @note  Blocks until newline/carriage return or read expected number of bytes
+*/
+void UARTReadLine(char *buffer, size_t length){
+  // Safety Check
+  if(buffer == NULL || length == 0){
+    return;
+  }
+
+  size_t pos = 0;
+  while(pos < length - 1){
+    // Read Byte
     char c;
     uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY);
 
     // Skip Leading Newlines/Carriage Returns
-    if (pos == 0 && (c == '\n' || c == '\r')) {
+    if(pos == 0 && (c == '\n' || c == '\r')){
       continue;
     }
 
-    if (c == '\n' ||  c == '\r'){
-      buffer[pos] = '\0';
-      return pos;
+    // Newline/Carriage Return Read
+    if(c == '\n' ||  c == '\r'){
+      buffer[pos] = '\0';         // Null Terminator
+      return;
     }
+    // Populate Buffer
     buffer[pos] = c;
     pos++;
   }
-  buffer = '\0';
-  return pos;
+
+  // Terminate when Max Expected Bytes Read
+  buffer[pos] = '\0';
+  ESP_ERROR_CHECK(uart_flush_input(UART_NUM_0));  // Clear Input Buffer
+  return;
 }
 
 void setColour(uint8_t red, uint8_t green, uint8_t blue){
