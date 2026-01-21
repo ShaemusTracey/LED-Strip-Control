@@ -19,16 +19,19 @@
 #define GREEN_PIN   GPIO_NUM_26
 #define RED_PIN     GPIO_NUM_27
 
-// PWM Configuration
+// LEDC PWM Timer Configuration
 #define LEDC_SPEED_MODE     LEDC_LOW_SPEED_MODE
 #define LEDC_TIMER_RES      LEDC_TIMER_8_BIT
 #define LEDC_TIMER_NUM      LEDC_TIMER_0
 #define LEDC_TIMER_FREQ     5000
 #define LEDC_TIMER_CLK_CFG  LEDC_AUTO_CLK
 
+// LEDC PWM Channel Configuration
 #define LEDC_RED_CHANNEL    LEDC_CHANNEL_0
 #define LEDC_GREEN_CHANNEL  LEDC_CHANNEL_1
 #define LEDC_BLUE_CHANNEL   LEDC_CHANNEL_2
+#define LEDC_INITIAL_DUTY   0
+#define LEDC_INVERT_OUTPUT  0
 
 // WiFi Credentials
 #define MAX_SSID_LENGTH   64
@@ -138,8 +141,13 @@ void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
   setColour(red, green, blue);
 }
 
+/**
+ * @brief Initialize LED PWM
+ *        
+ *        Configure and initialize both the timer and channels within the LED control (LEDC) peripheral.
+ */
 void PWMInit(void){
-  // PWM Timer Configuration
+  // LEDC PWM Timer Configuration
   ledc_timer_config_t timer_conf = {
     .speed_mode = LEDC_SPEED_MODE,          
     .duty_resolution = LEDC_TIMER_RES,
@@ -148,32 +156,35 @@ void PWMInit(void){
     .clk_cfg = LEDC_TIMER_CLK_CFG
   };
 
+  // Check Configuration Validity
   esp_err_t timer_err = ledc_timer_config(&timer_conf);
   if(timer_err != ESP_OK){
     ESP_LOGE(TAG, "Timer config failed: %s", esp_err_to_name(timer_err));
     return;
   }
-  ESP_LOGI(TAG, "Timer configured successfully");
+  ESP_LOGI(TAG, "Timer configured successfully.");
 
-  // PWM Channel Configuration
+  // LEDC PWM Red Channel Configuration
   ledc_channel_config_t red_channel = {
     .gpio_num = RED_PIN,                   
     .speed_mode = LEDC_SPEED_MODE, 
     .channel = LEDC_RED_CHANNEL,
     .intr_type = LEDC_INTR_DISABLE,
     .timer_sel = LEDC_TIMER_NUM,
-    .duty = 0,
+    .duty = LEDC_INITIAL_DUTY,                            
     .hpoint = 0,
     .flags = {
-      .output_invert = 0  // INVERT OUTPUT
+      .output_invert = LEDC_INVERT_OUTPUT  
     }
   };
 
+  // Check Configuration Validity
   esp_err_t red_err = ledc_channel_config(&red_channel);
   if(red_err != ESP_OK){
-    ESP_LOGE(TAG, "RED channel config failed: %s", esp_err_to_name(red_err));    return;
+    ESP_LOGE(TAG, "RED channel config failed: %s", esp_err_to_name(red_err));    
+    return;
   }
-  ESP_LOGI(TAG, "RED channel configured");
+  ESP_LOGI(TAG, "RED channel configured.");
 
   // PWM Channel Configuration
   ledc_channel_config_t green_channel = {
@@ -182,19 +193,20 @@ void PWMInit(void){
     .channel = LEDC_GREEN_CHANNEL,
     .intr_type = LEDC_INTR_DISABLE,
     .timer_sel = LEDC_TIMER_NUM,
-    .duty = 0,
+    .duty = LEDC_INITIAL_DUTY,
     .hpoint = 0,
     .flags = {
-      .output_invert = 0  // INVERT OUTPUT
+      .output_invert = LEDC_INVERT_OUTPUT
     }
   };
 
+  // Check Configuration Validity
   esp_err_t green_err = ledc_channel_config(&green_channel);
   if(green_err != ESP_OK){
     ESP_LOGE(TAG, "GREEN channel config failed: %s", esp_err_to_name(green_err));
     return;
   }
-  ESP_LOGI(TAG, "GREEN channel configured");
+  ESP_LOGI(TAG, "GREEN channel configured.");
 
   // PWM Channel Configuration
   ledc_channel_config_t blue_channel = {
@@ -203,19 +215,20 @@ void PWMInit(void){
     .channel = LEDC_BLUE_CHANNEL,
     .intr_type = LEDC_INTR_DISABLE,
     .timer_sel = LEDC_TIMER_NUM,
-    .duty = 0,
+    .duty = LEDC_INITIAL_DUTY,
     .hpoint = 0,
     .flags = {
-      .output_invert = 0  // INVERT OUTPUT
+      .output_invert = LEDC_INVERT_OUTPUT
     }
   };
 
+  // Check Configuration Validity
   esp_err_t blue_err = ledc_channel_config(&blue_channel);
   if(blue_err != ESP_OK){
     ESP_LOGE(TAG, "BLUE channel config failed: %s", esp_err_to_name(blue_err));
     return;
   }
-  ESP_LOGI(TAG, "BLUE channel configured");
+  ESP_LOGI(TAG, "BLUE channel configured.");
 }
 
 void sysInit(void){
