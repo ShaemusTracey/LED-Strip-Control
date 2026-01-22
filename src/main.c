@@ -1,6 +1,7 @@
 /////////////////// Libraries //////////////////
 #include <stdio.h>
 #include <ctype.h>
+#include <stdbool.h>
 #include "freertos/FreeRTOS.h"
 #include "freertos/task.h"
 #include "driver/ledc.h"
@@ -34,7 +35,7 @@
 #define LEDC_INVERT_OUTPUT  0
 
 // WiFi Credentials
-#define MAX_SSID_LENGTH   64
+#define MAX_SSID_LENGTH   32
 #define MAX_PASS_LENGTH   64
 
 // Log Tag
@@ -58,14 +59,6 @@ colours errStates[]={
 };
 
 /////////////////// Function Definitions //////////////////
-void UARTReadLine(char *buffer, size_t maxLength);
-void setColour(uint8_t red, uint8_t green, uint8_t blue);
-void handleColourChange(uint8_t red, uint8_t green, uint8_t blue);
-void PWMInit(void);
-void sysInit(void);
-
-/////////////////// Functions //////////////////
-
 /**
  * @brief Reads UART Input Buffer
  *        
@@ -75,25 +68,57 @@ void sysInit(void);
  * @param length Number of expected bytes 
  * @note  Blocks until newline/carriage return or read expected number of bytes
  */
-void UARTReadLine(char *buffer, size_t length){
+void UARTReadLine(char *buffer, size_t maxLength);
+/**
+ * @brief Update LED Duty Cycle
+ *        
+ *        Updates each LED PWM channel duty cycle.
+ * 
+ * @param red channel value (0-255)
+ * @param green channel value (0-255)
+ * @param blue channel value (0-255)
+ * @note  PWM channels setup with 8 bit resolution
+ */
+void setColour(uint8_t red, uint8_t green, uint8_t blue);
+/**
+ * @brief LED Colour Request from Web Server
+ *        
+ *        Responds to request from web server to change LED PWM channel duty cycle based off user input.
+ * 
+ * @param red channel value (0-255)
+ * @param green channel value (0-255)
+ * @param blue channel value (0-255)
+ */
+void handleColourChange(uint8_t red, uint8_t green, uint8_t blue);
+/**
+ * @brief Initialize LED PWM
+ *        
+ *        Configure and initialize both the timer and channels within the LED control (LEDC) peripheral.
+ */
+void PWMInit(void);
+void sysInit(void);
+
+/////////////////// Functions //////////////////
+
+void UARTReadLine(char *buffer, size_t length) {
   // Safety Check
-  if(buffer == NULL || length == 0){
+  if (buffer == NULL || length == 0) {
     return;
   }
 
   size_t pos = 0;
-  while(pos < length - 1){
+  while (pos < length - 1) {
     // Read Byte
     char c;
     uart_read_bytes(UART_NUM_0, &c, 1, portMAX_DELAY);
 
     // Skip Leading Newlines/Carriage Returns
-    if(pos == 0 && (c == '\n' || c == '\r')){
+    if (pos == 0 && (c == '\n' || c == '\r')) {
       continue;
     }
 
     // Newline/Carriage Return Read
-    if(c == '\n' ||  c == '\r'){
+    if (c == '\n' ||  c == '\r') {
       buffer[pos] = '\0';         // Null Terminator
       return;
     }
@@ -107,17 +132,7 @@ void UARTReadLine(char *buffer, size_t length){
   return;
 }
 
-/**
- * @brief Update LED Duty Cycle
- *        
- *        Updates each LED PWM channel duty cycle.
- * 
- * @param red channel value (0-255)
- * @param green channel value (0-255)
- * @param blue channel value (0-255)
- * @note  PWM channels setup with 8 bit resolution
- */
-void setColour(uint8_t red, uint8_t green, uint8_t blue){
+void setColour(uint8_t red, uint8_t green, uint8_t blue) {
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_RED_CHANNEL, red);
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_GREEN_CHANNEL, green);
   ledc_set_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL, blue);
@@ -127,26 +142,12 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue){
   ledc_update_duty(LEDC_SPEED_MODE, LEDC_BLUE_CHANNEL);
 }
 
-/**
- * @brief LED Colour Request from Web Server
- *        
- *        Responds to request from web server to change LED PWM channel duty cycle based off user input.
- * 
- * @param red channel value (0-255)
- * @param green channel value (0-255)
- * @param blue channel value (0-255)
- */
-void handleColourChange(uint8_t red, uint8_t green, uint8_t blue){
+void handleColourChange(uint8_t red, uint8_t green, uint8_t blue) {
   ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
   setColour(red, green, blue);
 }
 
-/**
- * @brief Initialize LED PWM
- *        
- *        Configure and initialize both the timer and channels within the LED control (LEDC) peripheral.
- */
-void PWMInit(void){
+void PWMInit(void) {
   // LEDC PWM Timer Configuration
   ledc_timer_config_t timer_conf = {
     .speed_mode = LEDC_SPEED_MODE,          
@@ -158,7 +159,7 @@ void PWMInit(void){
 
   // Check Configuration Validity
   esp_err_t timer_err = ledc_timer_config(&timer_conf);
-  if(timer_err != ESP_OK){
+  if (timer_err != ESP_OK) {
     ESP_LOGE(TAG, "Timer config failed: %s", esp_err_to_name(timer_err));
     return;
   }
@@ -180,7 +181,7 @@ void PWMInit(void){
 
   // Check Configuration Validity
   esp_err_t red_err = ledc_channel_config(&red_channel);
-  if(red_err != ESP_OK){
+  if (red_err != ESP_OK) {
     ESP_LOGE(TAG, "RED channel config failed: %s", esp_err_to_name(red_err));    
     return;
   }
@@ -202,7 +203,7 @@ void PWMInit(void){
 
   // Check Configuration Validity
   esp_err_t green_err = ledc_channel_config(&green_channel);
-  if(green_err != ESP_OK){
+  if (green_err != ESP_OK) {
     ESP_LOGE(TAG, "GREEN channel config failed: %s", esp_err_to_name(green_err));
     return;
   }
@@ -224,7 +225,7 @@ void PWMInit(void){
 
   // Check Configuration Validity
   esp_err_t blue_err = ledc_channel_config(&blue_channel);
-  if(blue_err != ESP_OK){
+  if (blue_err != ESP_OK) {
     ESP_LOGE(TAG, "BLUE channel config failed: %s", esp_err_to_name(blue_err));
     return;
   }
@@ -235,97 +236,108 @@ void sysInit(void){
   char wifiSSID[MAX_SSID_LENGTH];
   char wifiPass[MAX_PASS_LENGTH];
   char choice[2];
+  bool credentialReceived = false;
+  bool wifiConnected = false;
 
   PWMInit();
 
   // Initialize NVS
   esp_err_t ret = nvs_flash_init();
-  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
+  if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {       // Check for Recoverable NVS Errors
     ESP_ERROR_CHECK(nvs_flash_erase());
     ret = nvs_flash_init();
   }
   ESP_ERROR_CHECK(ret);
+
+  // Check for Saved WiFi Credentials
   ret = nvs_LoadWifiCredentials(wifiSSID, MAX_SSID_LENGTH, wifiPass, MAX_PASS_LENGTH);
 
-  if (ret != ESP_OK) {
-    printf("\n========================================\n");
-    printf("    No Saved WiFi Credentials\n");
-    printf("========================================\n\n");
+  while (!wifiConnected) {
+    if (ret != ESP_OK) {
+      do {
+        printf("\n========================================\n");
+        printf("    No Saved WiFi Credentials\n");
+        printf("========================================\n\n");
 
-    get_new_credentials:
-    // Get SSID
-    printf("\nEnter WiFi SSID: ");
-    fflush(stdout);  // Force output immediately
-    UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
-    printf("Received: %s\n", wifiSSID);  // Echo back
-    
-    // Get Password  
-    printf("\nEnter WiFi Password: ");
-    fflush(stdout);  // Force output immediately
-    UARTReadLine(wifiPass, MAX_PASS_LENGTH);
-    printf("Received: %s\n", wifiPass);  // Echo back
-    
-    // Confirm
-    printf("\n========================================\n");
-    printf("Configuration:\n");
-    printf("  SSID: %s\n", wifiSSID);
-    printf("  Password: %s\n", wifiPass);
-    printf("========================================\n");
-    printf("\nContinue? [y/n]");
-    fflush(stdout);
+        // Get SSID
+        printf("\nEnter WiFi SSID: ");
+        fflush(stdout); 
+        UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
+        printf("Received: %s\n", wifiSSID);       
+        
+        // Get Password  
+        printf("\nEnter WiFi Password: ");
+        fflush(stdout); 
+        UARTReadLine(wifiPass, MAX_PASS_LENGTH);
+        printf("Received: %s\n", wifiPass);
+        
+        // Confirm Credentials
+        printf("\n========================================\n");
+        printf("Configuration:\n");
+        printf("  SSID: %s\n", wifiSSID);
+        printf("  Password: %s\n", wifiPass);
+        printf("========================================\n");
+        printf("\nContinue? [y/n]");
+        fflush(stdout);
 
-    UARTReadLine(choice, 2);
-    choice[0] = (char)toupper((unsigned char)choice[0]);
-    if(choice[0] != 'Y') {
-      goto get_new_credentials;
+        // Proceed based off User Input
+        UARTReadLine(choice, 2);
+        choice[0] = (char)toupper((unsigned char)choice[0]);
+        if(choice[0] != 'Y'){
+          credentialReceived = true;
+        }
+      } while (!credentialReceived);
     }
-  }
-    
-  printf("\nConnecting to: %s\n", wifiSSID);
-    
-  // Connect to WiFi
-  ret = wifiStationInit(wifiSSID, wifiPass);
-    
-  if (ret == ESP_OK) {
-    ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
-    nvsSaveWifiCredentials(wifiSSID, wifiPass);
+      
+    // Connect to WiFi
+    printf("\nConnecting to: %s\n", wifiSSID);
+    ret = wifiStationInit(wifiSSID, wifiPass);
+      
+    if (ret == ESP_OK) {
+      ESP_LOGI(TAG, "SUCCESS! IP: %s", getWifiIP());
 
-    //initialize mDNS
-    ESP_ERROR_CHECK(mdns_init());
-    //set mDNS hostname (required if you want to advertise services)
-    ESP_ERROR_CHECK(mdns_hostname_set(hostName));
-    ESP_LOGI(TAG, "mDNS hostname set to: [%s]", hostName);
-    //set default mDNS instance name
-    ESP_ERROR_CHECK(mdns_instance_name_set(instanceName));
+      // Save WiFi Credentials
+      nvsSaveWifiCredentials(wifiSSID, wifiPass);
 
-    ESP_LOGI(TAG, "Starting web server...");
-    ret = webserverStart(handleColourChange);
-    if(ret == ESP_OK){
-      ESP_LOGI(TAG, "Web server started successfully!\n");
-      printf("\n========================================\n");
-      printf("  Open browser and visit:\n");
-      printf("http://%s.local\n", hostName);
-      printf("========================================\n\n");
+      // Setup mDNS
+      ESP_ERROR_CHECK(mdns_init());
+      ESP_ERROR_CHECK(mdns_hostname_set(hostName));
+      ESP_LOGI(TAG, "mDNS hostname set to: [%s]", hostName);
+      ESP_ERROR_CHECK(mdns_instance_name_set(instanceName));
+
+      // Start Web Server
+      ESP_LOGI(TAG, "Starting web server...");
+      ret = webserverStart(handleColourChange);
+      if (ret == ESP_OK) {
+        ESP_LOGI(TAG, "Web server started successfully.\n");
+        printf("\n========================================\n");
+        printf("Open browser and visit:\n");
+        printf("http://%s.local\n", hostName);
+        printf("========================================\n\n");
+        wifiConnected = true;
+      } 
+      else {
+        ESP_LOGE(TAG, "Failed to start web server.");
+        uint8_t i = 0;
+        // Inidication if no Serial Connection
+        while(1) {                
+          vTaskDelay(pdMS_TO_TICKS(500));
+          setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
+          i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
+        }
+      }
     } 
-    else{
-      ESP_LOGE(TAG, "Failed to start web server!");
+    else {
+      ESP_LOGE(TAG, "Failed to connect to WiFi");
       uint8_t i = 0;
+      // Inidication if no Serial Connection
       while(1) {
-        vTaskDelay(pdMS_TO_TICKS(500));
+        vTaskDelay(pdMS_TO_TICKS(100));
         setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
         i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
-      }
-    }
-  } 
-  else {
-    ESP_LOGE(TAG, "FAILED!");
-    uint8_t i = 0;
-    while(1) {
-      vTaskDelay(pdMS_TO_TICKS(100));
-      setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
-      i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
-      if(!i){
-        goto get_new_credentials;
+        if (i == 0) {
+          break;
+        }
       }
     }
   }
