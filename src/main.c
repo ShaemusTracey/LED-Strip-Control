@@ -96,6 +96,16 @@ void handleColourChange(uint8_t red, uint8_t green, uint8_t blue);
  *        Configure and initialize both the timer and channels within the LED control (LEDC) peripheral.
  */
 void PWMInit(void);
+/**
+ * @brief Initialize and Setup LEDC, WiFi, and mDNS
+ *        
+ *        Runs PWMInit fucntion to initialize LEDC. Checks for saved WiFi credentials in nvs and connects if they exist. If not, promts user to 
+ *        enter SSID and password to connect to WiFi network. Once succesfully connected, saves network to nvs and creates a mDNS for easier web
+ *        server access.
+ * 
+ * @note  LED sequence to indicate if wifi could not be connected to and has user re-enter WiFi credentials
+ * @note  LED sequence and blocks further program execution if web server fails to start
+ */
 void sysInit(void);
 
 /////////////////// Functions //////////////////
@@ -233,6 +243,7 @@ void PWMInit(void) {
 }
 
 void sysInit(void){
+  // Variables
   char wifiSSID[MAX_SSID_LENGTH];
   char wifiPass[MAX_PASS_LENGTH];
   char choice[2];
@@ -344,7 +355,7 @@ void sysInit(void){
 }
 
 void app_main(void){
-
+  // Configure and Setup UART Communication
   uart_config_t uart_config = {
     .baud_rate = 115200,
     .data_bits = UART_DATA_8_BITS,
@@ -355,10 +366,11 @@ void app_main(void){
   ESP_ERROR_CHECK(uart_param_config(UART_NUM_0, &uart_config));
   ESP_ERROR_CHECK(uart_driver_install(UART_NUM_0, 1024, 0, 0, NULL, 0));
 
-  sysInit();
-
-  // Wait a moment for serial to stabilize
+  // Delay for UART
   vTaskDelay(pdMS_TO_TICKS(2000));  
+
+  // Initialize LEDC WiFi, and mDNS
+  sysInit();
 
   while(1){
     vTaskDelay(pdMS_TO_TICKS(1000));
