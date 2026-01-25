@@ -44,7 +44,7 @@ esp_err_t nvsSaveWifiCredentials(const char *ssid, const char *password) {
     return err;
 }
 
-esp_err_t nvs_LoadWifiCredentials(char *ssid, size_t ssid_len, char *password, size_t pass_len) {
+esp_err_t nvs_LoadWifiCredentials(char *ssid, size_t ssidLen, char *password, size_t passLen) {
     nvs_handle_t handle;
     esp_err_t err;
     
@@ -53,14 +53,14 @@ esp_err_t nvs_LoadWifiCredentials(char *ssid, size_t ssid_len, char *password, s
         return err;
     }
     
-    size_t required_size = ssid_len;
+    size_t required_size = ssidLen;
     err = nvs_get_str(handle, NVS_SSID_KEY, ssid, &required_size);
     if (err != ESP_OK) {
         nvs_close(handle);
         return err;
     }
     
-    required_size = pass_len;
+    required_size = passLen;
     err = nvs_get_str(handle, NVS_PASS_KEY, password, &required_size);
     if (err != ESP_OK) {
         nvs_close(handle);
