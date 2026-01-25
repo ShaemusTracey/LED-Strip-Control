@@ -294,7 +294,7 @@ void sysInit(void){
         // Proceed based off User Input
         UARTReadLine(choice, 2);
         choice[0] = (char)toupper((unsigned char)choice[0]);
-        if(choice[0] != 'Y'){
+        if(choice[0] == 'Y'){
           credentialReceived = true;
         }
       } while (!credentialReceived);
@@ -343,7 +343,7 @@ void sysInit(void){
       uint8_t i = 0;
       // Inidication if no Serial Connection
       while(1) {
-        vTaskDelay(pdMS_TO_TICKS(100));
+        vTaskDelay(pdMS_TO_TICKS(250));
         setColour(errStates[i].red,errStates[i].green,errStates[i].blue);
         i = (i+1)%(sizeof(errStates)/sizeof(errStates[0]));
         if (i == 0) {
