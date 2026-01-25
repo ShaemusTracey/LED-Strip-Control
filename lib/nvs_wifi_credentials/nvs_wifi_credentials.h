@@ -1,7 +1,6 @@
 #ifndef NVS_WIFI_CREDENTIALS_H
 #define NVS_WIFI_CREDENTIALS_H
 
-/////////////////// Libraries //////////////////
 #include <stddef.h>
 #include "esp_err.h"
 
