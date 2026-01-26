@@ -1,8 +1,8 @@
 #ifndef WEB_SERVER_H
 #define WEB_SERVER_H
 
-#include "esp_err.h"
 #include <stdint.h>
+#include "esp_err.h"
 
 typedef void(*colourChangeCallback_t)(uint8_t red, uint8_t green, uint8_t blue);
 
