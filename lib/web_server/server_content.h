@@ -171,171 +171,213 @@ static const char index_html[] = R"rawliteral(
         <input type='range' id='blue' min='0' max='255' value='0'>
         <span id='blue-val'>0</span>
     </div>
-    <script>
-        const ws = new WebSocket('ws://' + window.location.host + '/ws');
-        let isOn = false;
-        let savedColor = {red: 0, green: 0, blue: 0};
-        let flashMode = false;
-        let flashInterval = null;
-        let flashState = false;
+<script>
+    console.log('Script starting...');
+    console.log('Location:', window.location.href);
+    console.log('Host:', window.location.host);
+    
+    const wsUrl = 'ws://' + window.location.host + '/ws';
+    console.log('WebSocket URL:', wsUrl);
+    
+    const ws = new WebSocket(wsUrl);
+    console.log('WebSocket object created');
+    
+    let isOn = false;
+    let savedColor = {red: 0, green: 0, blue: 0};
+    let flashMode = false;
+    let flashInterval = null;
+    let flashState = false;
+    
+    ws.onopen = () => {
+        console.log('>>> WebSocket OPENED <<<');
+        document.getElementById('status').textContent = 'Connected';
+        document.getElementById('status').style.background = '#2d5016';
+    };
+    
+    ws.onclose = (event) => {
+        console.log('>>> WebSocket CLOSED <<<');
+        console.log('Close code:', event.code);
+        console.log('Close reason:', event.reason);
+        console.log('Was clean:', event.wasClean);
+        document.getElementById('status').textContent = 'Disconnected';
+        document.getElementById('status').style.background = '#501616';
+    };
+    
+    ws.onerror = (error) => {
+        console.error('>>> WebSocket ERROR <<<');
+        console.error('Error object:', error);
+    };
+    
+    ws.onmessage = (event) => {
+        console.log('>>> MESSAGE RECEIVED <<<');
+        console.log('Raw data:', event.data);
+        console.log('Data type:', typeof event.data);
+        console.log('Data length:', event.data.length);
         
-        ws.onopen = () => {
-            document.getElementById('status').textContent = 'Connected';
-            document.getElementById('status').style.background = '#2d5016';
-        };
-        
-        ws.onclose = () => {
-            document.getElementById('status').textContent = 'Disconnected';
-            document.getElementById('status').style.background = '#501616';
-        };
-        
-        ws.onmessage = (event) => {
+        try {
             const data = JSON.parse(event.data);
+            console.log('JSON parsed successfully:', data);
+            console.log('  red:', data.red);
+            console.log('  green:', data.green);
+            console.log('  blue:', data.blue);
             updateSliders(data.red, data.green, data.blue);
-        };
+        } catch (error) {
+            console.error('JSON parse error:', error);
+        }
+    };
+    
+    function updateSliders(r, g, b) {
+        console.log('updateSliders called: R=' + r + ' G=' + g + ' B=' + b);
         
-        function updateSliders(r, g, b) {
-            document.getElementById('red').value = r;
-            document.getElementById('green').value = g;
-            document.getElementById('blue').value = b;
-            document.getElementById('red-val').textContent = r;
-            document.getElementById('green-val').textContent = g;
-            document.getElementById('blue-val').textContent = b;
-            document.getElementById('preview').style.background = 'rgb('+r+','+g+','+b+')';
-            
-            if (r > 0 || g > 0 || b > 0) {
-                isOn = true;
-                if (!flashMode) {
-                    savedColor = {red: r, green: g, blue: b};
+        document.getElementById('red').value = r;
+        document.getElementById('green').value = g;
+        document.getElementById('blue').value = b;
+        document.getElementById('red-val').textContent = r;
+        document.getElementById('green-val').textContent = g;
+        document.getElementById('blue-val').textContent = b;
+        document.getElementById('preview').style.background = 'rgb('+r+','+g+','+b+')';
+        
+        console.log('Sliders updated');
+        
+        if (r > 0 || g > 0 || b > 0) {
+            isOn = true;
+            if (!flashMode) {
+                savedColor = {red: r, green: g, blue: b};
+            }
+            document.getElementById('toggle').textContent = 'ON';
+            document.getElementById('toggle').className = 'toggle-btn on';
+        } else {
+            isOn = false;
+            document.getElementById('toggle').textContent = 'OFF';
+            document.getElementById('toggle').className = 'toggle-btn off';
+        }
+    }
+    
+    function sendColor() {
+        const r = parseInt(document.getElementById('red').value);
+        const g = parseInt(document.getElementById('green').value);
+        const b = parseInt(document.getElementById('blue').value);
+        console.log('Sending color: R=' + r + ' G=' + g + ' B=' + b);
+        ws.send(JSON.stringify({red: r, green: g, blue: b}));
+        updateSliders(r, g, b);
+    }
+    
+    function togglePower() {
+        if (flashMode) {
+            toggleFlash();
+        }
+        if (isOn) {
+            ws.send(JSON.stringify({red: 0, green: 0, blue: 0}));
+            updateSliders(0, 0, 0);
+        } else {
+            if (savedColor.red === 0 && savedColor.green === 0 && savedColor.blue === 0) {
+                savedColor = {red: 255, green: 255, blue: 255};
+            }
+            ws.send(JSON.stringify(savedColor));
+            updateSliders(savedColor.red, savedColor.green, savedColor.blue);
+        }
+    }
+    
+    function setPreset(r, g, b) {
+        if (flashMode) {
+            toggleFlash();
+        }
+        ws.send(JSON.stringify({red: r, green: g, blue: b}));
+        updateSliders(r, g, b);
+    }
+    
+    function toggleFlash() {
+        flashMode = !flashMode;
+        const btn = document.getElementById('flash-btn');
+        
+        if (flashMode) {
+            const colors = [
+                {red: 255, green: 0, blue: 0},
+                {red: 0, green: 255, blue: 0},
+                {red: 0, green: 0, blue: 255},
+                {red: 255, green: 255, blue: 0},
+                {red: 255, green: 0, blue: 255},
+                {red: 0, green: 255, blue: 255},
+                {red: 255, green: 255, blue: 255}
+            ];
+            let colorIndex = 0;
+            btn.classList.add('active');
+            btn.textContent = 'Stop';
+            flashInterval = setInterval(() => {
+                flashState = !flashState;
+                if (flashState) {
+                    ws.send(JSON.stringify(colors[colorIndex]));
+                    colorIndex = (colorIndex + 1) % colors.length;
                 }
-                document.getElementById('toggle').textContent = 'ON';
-                document.getElementById('toggle').className = 'toggle-btn on';
-            } else {
-                isOn = false;
-                document.getElementById('toggle').textContent = 'OFF';
-                document.getElementById('toggle').className = 'toggle-btn off';
-            }
+            }, 1000);
+        } else {
+            btn.classList.remove('active');
+            btn.textContent = 'Party Mode';
+            clearInterval(flashInterval);
+            ws.send(JSON.stringify(savedColor));
         }
-        
-        function sendColor() {
-            const r = parseInt(document.getElementById('red').value);
-            const g = parseInt(document.getElementById('green').value);
-            const b = parseInt(document.getElementById('blue').value);
-            ws.send(JSON.stringify({red: r, green: g, blue: b}));
-            updateSliders(r, g, b);
+    }
+    
+    function turnDown(){
+        let r = parseInt(document.getElementById('red').value);
+        let g = parseInt(document.getElementById('green').value);
+        let b = parseInt(document.getElementById('blue').value);
+    
+        if(r-25>0){
+            r -= 25; 
         }
-        
-        function togglePower() {
-            if (flashMode) {
-                toggleFlash();
-            }
-            if (isOn) {
-                ws.send(JSON.stringify({red: 0, green: 0, blue: 0}));
-                updateSliders(0, 0, 0);
-            } else {
-                if (savedColor.red === 0 && savedColor.green === 0 && savedColor.blue === 0) {
-                    savedColor = {red: 255, green: 255, blue: 255};
-                }
-                ws.send(JSON.stringify(savedColor));
-                updateSliders(savedColor.red, savedColor.green, savedColor.blue);
-            }
+        else{
+            r = 0;
         }
-        
-        function setPreset(r, g, b) {
-            if (flashMode) {
-                toggleFlash();
-            }
-            ws.send(JSON.stringify({red: r, green: g, blue: b}));
-            updateSliders(r, g, b);
+        if(g-25>0){
+            g -= 25; 
         }
-        
-        function toggleFlash() {
-            flashMode = !flashMode;
-            const btn = document.getElementById('flash-btn');
-            
-            if (flashMode) {
-                const colors = [
-                    {red: 255, green: 0, blue: 0},
-                    {red: 0, green: 255, blue: 0},
-                    {red: 0, green: 0, blue: 255},
-                    {red: 255, green: 255, blue: 0},
-                    {red: 255, green: 0, blue: 255},
-                    {red: 0, green: 255, blue: 255},
-                    {red: 255, green: 255, blue: 255}
-                ];
-                let colorIndex = 0;
-                btn.classList.add('active');
-                btn.textContent = 'Stop';
-                flashInterval = setInterval(() => {
-                    flashState = !flashState;
-                    if (flashState) {
-                        ws.send(JSON.stringify(colors[colorIndex]));
-                        colorIndex = (colorIndex + 1) % colors.length;
-                    }
-                }, 1000);
-            } else {
-                btn.classList.remove('active');
-                btn.textContent = 'Party Mode';
-                clearInterval(flashInterval);
-                ws.send(JSON.stringify(savedColor));
-            }
+        else{
+            g = 0;
         }
-        function turnDown(){
-            let r = parseInt(document.getElementById('red').value);
-            let g = parseInt(document.getElementById('green').value);
-            let b = parseInt(document.getElementById('blue').value);
-        
-            if(r-25>0){
-                r -= 25; 
-            }
-            else{
-                r = 0;
-            }
-            if(g-25>0){
-                g -= 25; 
-            }
-            else{
-                g = 0;
-            }
-            if(b-25>0){
-                b -= 25; 
-            }
-            else{
-                b = 0;
-            }
-            ws.send(JSON.stringify({red: r, green: g, blue: b}));
-            updateSliders(r, g, b);
+        if(b-25>0){
+            b -= 25; 
         }
-        function turnUp(){
-            let r = parseInt(document.getElementById('red').value);
-            let g = parseInt(document.getElementById('green').value);
-            let b = parseInt(document.getElementById('blue').value);
-        
-            if(r+25<255){
-                r += 25; 
-            }
-            else{
-                r = 255;
-            }
-            if(g+25<255){
-                g += 25; 
-            }
-            else{
-                g = 255;
-            }
-            if(b+25<255){
-                b += 25; 
-            }
-            else{
-                b = 255;
-            }
-            ws.send(JSON.stringify({red: r, green: g, blue: b}));
-            updateSliders(r, g, b);
+        else{
+            b = 0;
         }
-        document.getElementById('red').oninput = sendColor;
-        document.getElementById('green').oninput = sendColor;
-        document.getElementById('blue').oninput = sendColor;
-    </script>
+        ws.send(JSON.stringify({red: r, green: g, blue: b}));
+        updateSliders(r, g, b);
+    }
+    
+    function turnUp(){
+        let r = parseInt(document.getElementById('red').value);
+        let g = parseInt(document.getElementById('green').value);
+        let b = parseInt(document.getElementById('blue').value);
+    
+        if(r+25<255){
+            r += 25; 
+        }
+        else{
+            r = 255;
+        }
+        if(g+25<255){
+            g += 25; 
+        }
+        else{
+            g = 255;
+        }
+        if(b+25<255){
+            b += 25; 
+        }
+        else{
+            b = 255;
+        }
+        ws.send(JSON.stringify({red: r, green: g, blue: b}));
+        updateSliders(r, g, b);
+    }
+    
+    document.getElementById('red').oninput = sendColor;
+    document.getElementById('green').oninput = sendColor;
+    document.getElementById('blue').oninput = sendColor;
+    
+    console.log('Script loaded successfully');
+</script>
 </body>
 </html>
 )rawliteral";

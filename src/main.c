@@ -154,7 +154,8 @@ void setColour(uint8_t red, uint8_t green, uint8_t blue) {
 
 void handleColourChange(uint8_t red, uint8_t green, uint8_t blue) {
   ESP_LOGI(TAG, "Browser set colour: R=%d, G=%d, B=%d", red, green, blue);
-  setColour(red, green, blue);
+  setColour(red, green, blue);                // Set LEDC 
+  webserverBroadcastColour(red, green, blue); // Broadcast to Server Clients
 }
 
 void PWMInit(void) {

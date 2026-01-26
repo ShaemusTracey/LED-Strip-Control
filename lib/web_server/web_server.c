@@ -7,12 +7,16 @@
 #include "server_content.h"
 
 /////////////////// Initializations and Global Variables //////////////////
-static const char *TAG = "WEBSERVER";                   // Log Tag
-static httpd_handle_t server = NULL;
+#define MAX_WS_CLIENTS 5
+
+static const char *TAG = "WEBSERVER";                           // Log Tag
+static httpd_handle_t server = NULL;                            // Server Handle       
+static int websocket_fd[MAX_WS_CLIENTS] = {-1, -1, -1, -1, -1};      
+static uint8_t clientNum = 0;
 static colourChangeCallback_t userCallback = NULL;      
-static uint8_t red = 0;
-static uint8_t green = 0;
-static uint8_t blue = 0;
+static uint8_t red = 0;                                         // Received Red Value
+static uint8_t green = 0;                                       // Received Green Value
+static uint8_t blue = 0;                                        // Received Blue Value
 
 /**
  * @brief HTTP GET Handler for Root URL
@@ -43,6 +47,18 @@ static esp_err_t wsHandler(httpd_req_t *req) {
     // First Connection, Upgrade to WebSocket Connection
     if (req->method == HTTP_GET) {
         ESP_LOGI(TAG, "WebSocket Handshake.");
+        int tempClientNum = httpd_req_to_sockfd(req);
+        for(uint8_t i = 0; i < clientNum; i++) {
+            if (tempClientNum == websocket_fd[i]) {
+                ESP_LOGI(TAG, "WebSocket fd: %d already exists.", tempClientNum);
+                return ESP_OK;
+            }
+        }
+        if (clientNum < MAX_WS_CLIENTS) {
+            websocket_fd[clientNum] = tempClientNum;
+            ESP_LOGI(TAG, "Saved WebSocket fd: %d", websocket_fd[clientNum]);
+            clientNum++;
+        }
         return ESP_OK;
     }
     
@@ -78,7 +94,6 @@ static esp_err_t wsHandler(httpd_req_t *req) {
             return ret;
         }
         buf[ws_pkt.len] = '\0';             // Null Terminate Buffer for JSON Parsing and Printing
-        ESP_LOGI(TAG, "Received: %s", buf);
         
         // Parse JSON
         cJSON *json = cJSON_Parse((char *)buf);
@@ -117,25 +132,6 @@ static esp_err_t wsHandler(httpd_req_t *req) {
     }
     
     return ESP_OK;
-}
-
-void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
-    if (server == NULL) {
-        return;
-    }
-    
-    char json_str[100];
-    snprintf(json_str, sizeof(json_str), 
-             "{\"red\":%d,\"green\":%d,\"blue\":%d}", 
-             red, green, blue);
-    
-    httpd_ws_frame_t ws_pkt;
-    memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
-    ws_pkt.payload = (uint8_t *)json_str;
-    ws_pkt.len = strlen(json_str);
-    ws_pkt.type = HTTPD_WS_TYPE_TEXT;
-    
-    ESP_LOGI(TAG, "Broadcast: R=%d G=%d B=%d", red, green, blue);
 }
 
 esp_err_t webserverStart(colourChangeCallback_t callback) {
@@ -180,6 +176,42 @@ esp_err_t webserverStart(colourChangeCallback_t callback) {
     ESP_LOGI(TAG, "Web server started");
     return ESP_OK;
 }
+
+void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
+    if ((clientNum <= 1) || (server == NULL)) {
+        return;
+    }
+
+    // Create JSON Message of Current RGB Values
+    char json_str[100];
+    snprintf(json_str, sizeof(json_str), "{\"red\":%d,\"green\":%d,\"blue\":%d}", red, green, blue);
+    
+    // Create WebSocket Packet Structure
+    httpd_ws_frame_t ws_pkt;
+    memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));                   // Initialize to 0
+    ws_pkt.payload = (uint8_t *)json_str;                           // Assign JSON Message to Payload
+    ws_pkt.len = strlen(json_str);                                  // Payload Length
+    ws_pkt.type = HTTPD_WS_TYPE_TEXT;                               // Type
+
+    // Send WebSocket Packet to Active Clients
+    ESP_LOGI(TAG, "Number of Expected Clients=%d", clientNum);
+    for(uint8_t i = 0; i < clientNum; i++) {
+        ESP_LOGI(TAG, "Broadcasting to fd=%d: %s", websocket_fd[i], json_str);
+        esp_err_t ret = httpd_ws_send_frame_async(server, websocket_fd[i], &ws_pkt);
+        ESP_LOGI(TAG, "Send result: %s", esp_err_to_name(ret));
+        if (ret != ESP_OK) {
+            ESP_LOGI(TAG, "Client %d is not connected anymore", websocket_fd[i]);
+            for(uint8_t j = i; j < (clientNum - 1); j++) {
+                websocket_fd[j] = websocket_fd[j+1];
+            }
+            websocket_fd[clientNum-1] = -1;
+            clientNum--;
+            i--;
+        }
+    }
+    ESP_LOGI(TAG, "Number of Existing Clients=%d", clientNum);
+}
+
 
 void webserverStop(void) {
     if (server != NULL) {
