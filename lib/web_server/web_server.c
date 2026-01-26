@@ -14,52 +14,70 @@ static uint8_t red = 0;
 static uint8_t green = 0;
 static uint8_t blue = 0;
 
+/**
+ * @brief HTTP GET Handler for Root URL
+ * 
+ * @param req Pointer to request 
+ * @return ESP_OK if successful, ESP Error Constant if not
+ * @note  Private handler within web_server Library
+ */
 static esp_err_t root_handler(httpd_req_t *req) {
-    httpd_resp_set_type(req, "text/html");
-    httpd_resp_send(req, index_html, HTTPD_RESP_USE_STRLEN);  // ← index_html comes from web_content.h
-    return ESP_OK;
+    esp_err_t ret;
+    ret = httpd_resp_set_type(req, "text/html");                    // Set HTTP Content Type/Subtype
+    ret = httpd_resp_send(req, index_html, HTTPD_RESP_USE_STRLEN);  // Send Webpage as Response to HTTP GET Request
+    return ret;
 }
 
-// WebSocket handler - called when WebSocket messages arrive
+/**
+ * @brief WebSocket Handler
+ * 
+ *        Handles WebSocket connection handshake and incoming JSON messages containing RGB data. Parses JSON message and invokes callback to
+ *        update RGB values.
+ * 
+ * @param req Pointer to request 
+ * @return ESP_OK if successful, ESP Error Constant if not
+ * @note  Private handler within web_server Library
+ * @note  Expected JSON format: {"red":0-255,"green":0-255,"blue":0-255}
+ */
 static esp_err_t wsHandler(httpd_req_t *req) {
+    // First Connection, Upgrade to WebSocket Connection
     if (req->method == HTTP_GET) {
-        ESP_LOGI(TAG, "WebSocket handshake");
+        ESP_LOGI(TAG, "WebSocket Handshake.");
         return ESP_OK;
     }
     
-    // WebSocket frame received
+    // Create WebSocket Packet Structure
     httpd_ws_frame_t ws_pkt;
-    memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));
-    ws_pkt.type = HTTPD_WS_TYPE_TEXT;
+    memset(&ws_pkt, 0, sizeof(httpd_ws_frame_t));   // Initialize to 0
+    ws_pkt.type = HTTPD_WS_TYPE_TEXT;               // Set to Text for JSON
     
-    // Get frame length
-    esp_err_t ret = httpd_ws_recv_frame(req, &ws_pkt, 0);
+    //Receive Data
+    // Obtain Frame Length for Allocation
+    esp_err_t ret = httpd_ws_recv_frame(req, &ws_pkt, 0);                       // Calling w/ max_len as 0 will Assign Frame Size in pkt->len
     if (ret != ESP_OK) {
         ESP_LOGE(TAG, "httpd_ws_recv_frame failed: %s", esp_err_to_name(ret));
         return ret;
     }
     
-    if (ws_pkt.len) {
-        // Allocate buffer for payload
-        uint8_t *buf = calloc(1, ws_pkt.len + 1);
-        if (buf == NULL) {
-            ESP_LOGE(TAG, "Failed to allocate memory");
+    // Allocate Buffer for Paylaod
+    if (ws_pkt.len) {                                   // Length>0
+        uint8_t *buf = calloc(1, ws_pkt.len + 1);       // Allocate Buffer for Received Bytes and Initialize to 0
+        if (buf == NULL) {                              // Ensure Buffer Pointer Exists
+            ESP_LOGE(TAG, "Failed to allocate memory.");
             return ESP_ERR_NO_MEM;
         }
         
+        // Assign Paylaod Buffer
         ws_pkt.payload = buf;
         
-        // Receive actual frame
-        ret = httpd_ws_recv_frame(req, &ws_pkt, ws_pkt.len);
-        if (ret != ESP_OK) {
+        // Read Data Frame
+        ret = httpd_ws_recv_frame(req, &ws_pkt, ws_pkt.len);                        // Populate Payload
+        if (ret != ESP_OK) {                                                        // Ensure Success
             ESP_LOGE(TAG, "httpd_ws_recv_frame failed: %s", esp_err_to_name(ret));
             free(buf);
             return ret;
         }
-        
-        // Null-terminate the string
-        buf[ws_pkt.len] = '\0';
-        
+        buf[ws_pkt.len] = '\0';             // Null Terminate Buffer for JSON Parsing and Printing
         ESP_LOGI(TAG, "Received: %s", buf);
         
         // Parse JSON
@@ -69,30 +87,32 @@ static esp_err_t wsHandler(httpd_req_t *req) {
             cJSON *green_obj = cJSON_GetObjectItem(json, "green");
             cJSON *blue_obj = cJSON_GetObjectItem(json, "blue");
             
-            // Check the cJSON objects
+            // Check the cJSON Message
             if (red_obj && green_obj && blue_obj) {
-                // Assign to static variables
+                // Assign Sent RGB Values to Static Variables
                 red = red_obj->valueint;
                 green = green_obj->valueint;
                 blue = blue_obj->valueint;
                 
                 ESP_LOGI(TAG, "Color: R=%d G=%d B=%d", red, green, blue);
                 
-                // Call user's callback!
+                // Envoke Callback
                 if (userCallback != NULL) {
                     userCallback(red, green, blue);
                 } else {
                     ESP_LOGE(TAG, "Callback is NULL!");
                 }
             } else {
-                ESP_LOGE(TAG, "Missing JSON fields");
+                ESP_LOGE(TAG, "Missing JSON fields.");
             }
-            
+
+            // Free Memory
             cJSON_Delete(json);
         } else {
-            ESP_LOGE(TAG, "JSON parse failed");
+            ESP_LOGE(TAG, "JSON parse failed.");
         }
         
+        // Free Memory
         free(buf);
     }
     
