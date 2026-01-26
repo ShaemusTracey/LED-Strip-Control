@@ -7,12 +7,12 @@
 #include "server_content.h"
 
 /////////////////// Initializations and Global Variables //////////////////
-#define MAX_WS_CLIENTS 5
+#define MAX_WS_CLIENTS 5                                        // Maximum Number of Actvie Clients
 
 static const char *TAG = "WEBSERVER";                           // Log Tag
 static httpd_handle_t server = NULL;                            // Server Handle       
-static int websocket_fd[MAX_WS_CLIENTS] = {-1, -1, -1, -1, -1};      
-static uint8_t clientNum = 0;
+static int websocket_fd[MAX_WS_CLIENTS] = {-1, -1, -1, -1, -1}; // Client ID     
+static uint8_t clientNum = 0;                                   // Number of Active Clients
 static colourChangeCallback_t userCallback = NULL;      
 static uint8_t red = 0;                                         // Received Red Value
 static uint8_t green = 0;                                       // Received Green Value
@@ -35,8 +35,8 @@ static esp_err_t root_handler(httpd_req_t *req) {
 /**
  * @brief WebSocket Handler
  * 
- *        Handles WebSocket connection handshake and incoming JSON messages containing RGB data. Parses JSON message and invokes callback to
- *        update RGB values.
+ *        Handles WebSocket connection handshake, adding them as an active client if they haven't been accounted for, 
+ *        and handles incoming JSON messages containing RGB data. Parses JSON message and invokes callback to update RGB values.
  * 
  * @param req Pointer to request 
  * @return ESP_OK if successful, ESP Error Constant if not
@@ -48,16 +48,19 @@ static esp_err_t wsHandler(httpd_req_t *req) {
     if (req->method == HTTP_GET) {
         ESP_LOGI(TAG, "WebSocket Handshake.");
         int tempClientNum = httpd_req_to_sockfd(req);
+        // Check if Client Already Registered
         for(uint8_t i = 0; i < clientNum; i++) {
             if (tempClientNum == websocket_fd[i]) {
                 ESP_LOGI(TAG, "WebSocket fd: %d already exists.", tempClientNum);
                 return ESP_OK;
             }
         }
+        // Add Client 
         if (clientNum < MAX_WS_CLIENTS) {
             websocket_fd[clientNum] = tempClientNum;
             ESP_LOGI(TAG, "Saved WebSocket fd: %d", websocket_fd[clientNum]);
             clientNum++;
+            webserverBroadcastColour(red, green, blue);     // Update Client Server                    
         }
         return ESP_OK;
     }
@@ -178,6 +181,7 @@ esp_err_t webserverStart(colourChangeCallback_t callback) {
 }
 
 void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
+    // Ensure more than 1 Client and Server Exists
     if ((clientNum <= 1) || (server == NULL)) {
         return;
     }
@@ -199,8 +203,10 @@ void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
         ESP_LOGI(TAG, "Broadcasting to fd=%d: %s", websocket_fd[i], json_str);
         esp_err_t ret = httpd_ws_send_frame_async(server, websocket_fd[i], &ws_pkt);
         ESP_LOGI(TAG, "Send result: %s", esp_err_to_name(ret));
+        // Delete Inactive Clients
         if (ret != ESP_OK) {
-            ESP_LOGI(TAG, "Client %d is not connected anymore", websocket_fd[i]);
+            ESP_LOGI(TAG, "Client %d is not connected anymore.", websocket_fd[i]);
+            // Update Array
             for(uint8_t j = i; j < (clientNum - 1); j++) {
                 websocket_fd[j] = websocket_fd[j+1];
             }
@@ -211,7 +217,6 @@ void webserverBroadcastColour(uint8_t red, uint8_t green, uint8_t blue) {
     }
     ESP_LOGI(TAG, "Number of Existing Clients=%d", clientNum);
 }
-
 
 void webserverStop(void) {
     if (server != NULL) {
