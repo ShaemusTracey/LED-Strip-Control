@@ -13,7 +13,7 @@ static const char *TAG = "WEBSERVER";                           // Log Tag
 static httpd_handle_t server = NULL;                            // Server Handle       
 static int websocket_fd[MAX_WS_CLIENTS] = {-1, -1, -1, -1, -1}; // Client ID     
 static uint8_t clientNum = 0;                                   // Number of Active Clients
-static colourChangeCallback_t userCallback = NULL;      
+static colourChangeCallback_t userCallback = NULL;              // Callback Function  
 static uint8_t red = 0;                                         // Received Red Value
 static uint8_t green = 0;                                       // Received Green Value
 static uint8_t blue = 0;                                        // Received Blue Value
@@ -138,17 +138,18 @@ static esp_err_t wsHandler(httpd_req_t *req) {
 }
 
 esp_err_t webserverStart(colourChangeCallback_t callback) {
+    // Ensure Server not Initialized
     if (server != NULL) {
         ESP_LOGW(TAG, "Server already running");
         return ESP_OK;
     }
     
-    // Store user's callback
+    // Assign Callback
     userCallback = callback;
     
-    // HTTP server config
+    // HTTP Server Config
     httpd_config_t config = HTTPD_DEFAULT_CONFIG();
-    config.max_open_sockets = 7;
+    config.max_open_sockets = MAX_WS_CLIENTS;
     
     // Start server
     esp_err_t ret = httpd_start(&server, &config);
@@ -157,24 +158,32 @@ esp_err_t webserverStart(colourChangeCallback_t callback) {
         return ret;
     }
     
-    // Register root handler (serves HTML page)
+    // Register Root Handler - HTML Webpage
     httpd_uri_t root = {
-        .uri       = "/",
-        .method    = HTTP_GET,
-        .handler   = root_handler,
-        .user_ctx  = NULL
+        .uri       = "/",           // Show Webpage
+        .method    = HTTP_GET,      // Request Page Only
+        .handler   = root_handler,  // Function holding HTML Page
+        .user_ctx  = NULL           // Optional user Data
     };
-    httpd_register_uri_handler(server, &root);
+    ret = httpd_register_uri_handler(server, &root);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to register root handler: %s", esp_err_to_name(ret));
+        return ret;
+    }
     
-    // Register WebSocket handler
+    // Register WebSocket Handler - Only Envoked by Javascript in HTML
     httpd_uri_t ws = {
-        .uri       = "/ws",
-        .method    = HTTP_GET,
-        .handler   = wsHandler,
-        .user_ctx  = NULL,
-        .is_websocket = true
+        .uri       = "/ws",         // Indicate WebSocket
+        .method    = HTTP_GET,      // Requests Only
+        .handler   = wsHandler,     // Fucntion handling Requests
+        .user_ctx  = NULL,          // Optional user Data
+        .is_websocket = true        // Indicate WebSocket
     };
-    httpd_register_uri_handler(server, &ws);
+    ret = httpd_register_uri_handler(server, &ws);
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Failed to register rweb socket: %s", esp_err_to_name(ret));
+        return ret;
+    }
     
     ESP_LOGI(TAG, "Web server started");
     return ESP_OK;
@@ -222,6 +231,6 @@ void webserverStop(void) {
     if (server != NULL) {
         httpd_stop(server);
         server = NULL;
-        ESP_LOGI(TAG, "Web server stopped");
+        ESP_LOGI(TAG, "Web server stopped.");
     }
 }
