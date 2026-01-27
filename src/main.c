@@ -245,13 +245,24 @@ void PWMInit(void) {
 
 void sysInit(void){
   // Variables
-  char wifiSSID[MAX_SSID_LENGTH];
-  char wifiPass[MAX_PASS_LENGTH];
-  char choice[2];
-  bool credentialReceived = false;
-  bool wifiConnected = false;
+    char wifiSSID[MAX_SSID_LENGTH];
+    char wifiPass[MAX_PASS_LENGTH];
+    char choice[2];
+    bool credentialReceived = false;
+    bool wifiConnected = false;
 
-  PWMInit();
+    PWMInit();
+
+  /*
+    ESP_ERROR_CHECK(nvs_flash_erase());
+    nvs_flash_init();
+    char temp[] = {'s','s','s'};
+    memcpy(wifiSSID, temp, sizeof(temp));
+    memcpy(wifiPass, temp, sizeof(temp));
+    nvsSaveWifiCredentials(wifiSSID, wifiPass);
+*/
+
+
 
   // Initialize NVS
   esp_err_t ret = nvs_flash_init();
@@ -267,6 +278,14 @@ void sysInit(void){
   while (!wifiConnected) {
     if (ret != ESP_OK) {
       do {
+        ESP_ERROR_CHECK(nvs_flash_erase());
+        ret = nvs_flash_init();
+        ESP_ERROR_CHECK(ret);
+
+        memset(wifiSSID, 0, MAX_SSID_LENGTH);
+        memset(wifiPass, 0, MAX_PASS_LENGTH);
+        
+
         printf("\n========================================\n");
         printf("    No Saved WiFi Credentials\n");
         printf("========================================\n\n");
