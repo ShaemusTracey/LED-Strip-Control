@@ -1,5 +1,6 @@
 /////////////////// Libraries //////////////////
 #include <string.h>
+#include <stdbool.h>
 #include "wifi_manager.h"
 #include "esp_wifi.h"
 #include "esp_event.h"
@@ -18,6 +19,7 @@ static EventGroupHandle_t wifiEventGroup;   // Event Group to hold WiFi Connecte
 static esp_netif_t *netif = NULL;           // Network Interface Object
 static char ipAddress[16] = {0};            // IP Address String
 static uint8_t retryCount = 0;              // WiFi Connection Attempts Count
+static bool wifiInit = false;               // Prevent Recalling init() >1
 
 /**
  * @brief WiFi Event Handler
@@ -61,30 +63,32 @@ static void wifiEventHandler(void *arg, esp_event_base_t eventBase, int32_t even
 }
 
 esp_err_t wifiStationInit(const char *ssid, const char *password){
-    // Create Event Group
-    wifiEventGroup = xEventGroupCreate();
+    if (!wifiInit) {
+        // Create Event Group
+        wifiEventGroup = xEventGroupCreate();
 
-    // Event Group Error Checking
-    if(wifiEventGroup == NULL){
-        ESP_LOGE(TAG, "Failed to create event group!");
-        return ESP_ERR_NO_MEM;
+        // Event Group Error Checking
+        if(wifiEventGroup == NULL){
+            ESP_LOGE(TAG, "Failed to create event group!");
+            return ESP_ERR_NO_MEM;
+        }
+
+        // Networking Infastructure    
+        ESP_ERROR_CHECK(esp_netif_init());                  // Initialize Network Stack - Abstraction Layer for TCP/IP Stack
+        ESP_ERROR_CHECK(esp_event_loop_create_default());   // Create Default Event Loop to handel WiFi/IP Events
+        netif = esp_netif_create_default_wifi_sta();        // Create Network Interface Object for WiFi Station Mode
+
+        // Initialize WiFi Driver
+        wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
+        ESP_ERROR_CHECK(esp_wifi_init(&cfg));
+
+        // Register Event Callbacks
+        esp_event_handler_instance_t instance_wifi_event;
+        esp_event_handler_instance_t instance_got_ip;
+        ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifiEventHandler, NULL, &instance_wifi_event));  // Any WiFi Event
+        ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wifiEventHandler, NULL, &instance_got_ip));     // IP Obtained Event
+        wifiInit = true;
     }
-
-    // Networking Infastructure    
-    ESP_ERROR_CHECK(esp_netif_init());                  // Initialize Network Stack - Abstraction Layer for TCP/IP Stack
-    ESP_ERROR_CHECK(esp_event_loop_create_default());   // Create Default Event Loop to handel WiFi/IP Events
-    netif = esp_netif_create_default_wifi_sta();        // Create Network Interface Object for WiFi Station Mode
-
-    // Initialize WiFi Driver
-    wifi_init_config_t cfg = WIFI_INIT_CONFIG_DEFAULT();
-    ESP_ERROR_CHECK(esp_wifi_init(&cfg));
-
-    // Register Event Callbacks
-    esp_event_handler_instance_t instance_wifi_event;
-    esp_event_handler_instance_t instance_got_ip;
-    ESP_ERROR_CHECK(esp_event_handler_instance_register(WIFI_EVENT, ESP_EVENT_ANY_ID, &wifiEventHandler, NULL, &instance_wifi_event));  // Any WiFi Event
-    ESP_ERROR_CHECK(esp_event_handler_instance_register(IP_EVENT, IP_EVENT_STA_GOT_IP, &wifiEventHandler, NULL, &instance_got_ip));     // IP Obtained Event
-
     // Configure WiFi Connection Settings
     wifi_config_t wifiConfig = {
         .sta = {
@@ -113,6 +117,7 @@ esp_err_t wifiStationInit(const char *ssid, const char *password){
     if (bits & WIFI_CONNECTED_BIT) {
         return ESP_OK;
     } else if (bits & WIFI_FAIL_BIT) {
+        esp_wifi_stop();
         return ESP_FAIL;
     }
     return ESP_ERR_INVALID_STATE;   // Should Not Reach Line

@@ -260,8 +260,7 @@ void sysInit(void){
     memcpy(wifiSSID, temp, sizeof(temp));
     memcpy(wifiPass, temp, sizeof(temp));
     nvsSaveWifiCredentials(wifiSSID, wifiPass);
-*/
-
+    */
 
 
   // Initialize NVS
@@ -278,10 +277,11 @@ void sysInit(void){
   while (!wifiConnected) {
     if (ret != ESP_OK) {
       do {
+        // Erase Old NVS Data
         ESP_ERROR_CHECK(nvs_flash_erase());
-        ret = nvs_flash_init();
-        ESP_ERROR_CHECK(ret);
+        ESP_ERROR_CHECK(nvs_flash_init());
 
+        // Erase String Data Populated from NVS
         memset(wifiSSID, 0, MAX_SSID_LENGTH);
         memset(wifiPass, 0, MAX_PASS_LENGTH);
         
@@ -294,13 +294,13 @@ void sysInit(void){
         printf("\nEnter WiFi SSID: ");
         fflush(stdout); 
         UARTReadLine(wifiSSID, MAX_SSID_LENGTH);
-        printf("Received: %s\n", wifiSSID);       
+        printf("%s\n", wifiSSID);       
         
         // Get Password  
         printf("\nEnter WiFi Password: ");
         fflush(stdout); 
         UARTReadLine(wifiPass, MAX_PASS_LENGTH);
-        printf("Received: %s\n", wifiPass);
+        printf("%s\n", wifiPass);
         
         // Confirm Credentials
         printf("\n========================================\n");
